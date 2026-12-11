@@ -92,33 +92,89 @@ const getEditFormHTML = function(attribute){
 		if(is_file) {
 			clone.removeChild(clone.querySelector('label'));
 		}
-		if(clone.matches('select') && !clone.hasAttribute('multiple')) {
-			clone.addEventListener('change', function(e){
-				sendData([{"name" : clone.getAttribute('name'), "value" : clone.value}]);
-			});
+		/* A single checkbox (e.g. boolean custom field shown as "check box") is submitted by Redmine
+		 * together with a hidden input of the same name holding the unchecked value ("0").
+		 * That hidden input sits next to the checkbox and is not part of the clone, so without it
+		 * unticking the box sends nothing and the value can never be set back. Carry it over. */
+		if(clone.matches('input[type="checkbox"]') && clone.getAttribute('name') && !clone.getAttribute('name').endsWith('[]')) {
+			const name = clone.getAttribute('name');
+			const original_hidden = Array.from(formElement.parentNode.querySelectorAll('input[type="hidden"]'))
+				.find((input) => input.getAttribute('name') === name);
+			const hidden = document.createElement('input');
+			hidden.setAttribute('type', 'hidden');
+			hidden.setAttribute('name', name);
+			hidden.value = original_hidden ? original_hidden.value : '0';
+			const checkbox_wrapper = document.createElement('span');
+			checkbox_wrapper.insertBefore(hidden, null);
+			checkbox_wrapper.insertBefore(clone, null);
+			return buildDynamicEditField(checkbox_wrapper, clone, formElement, is_checkboxes || is_file || is_list, CF_ID);
 		}
-		if(is_checkboxes || is_file || is_list) {
-			clone.setAttribute('id', "issue_custom_field_values_" + CF_ID + "_dynamic");
-		} else {
-			clone.setAttribute('id', formElement.getAttribute('id') + "_dynamic");
-		}
-		const wrapper = document.createElement('div');
-		wrapper.classList.add('dynamicEditField');
-		wrapper.insertBefore(clone, null);
-		if(!clone.matches('select') || clone.hasAttribute('multiple')) {
-			let btn_valid = document.createElement('button');
-			btn_valid.classList.add('action', 'valid');
-			btn_valid.innerHTML = SVG_VALID;
-			wrapper.insertBefore(btn_valid, null);
-		}
-		const btn_refuse = document.createElement('button');
-		btn_refuse.classList.add('action', 'refuse');
-		btn_refuse.innerHTML = SVG_CANCEL;
-		wrapper.insertBefore(btn_refuse, null);
-		return wrapper;
+		return buildDynamicEditField(clone, clone, formElement, is_checkboxes || is_file || is_list, CF_ID);
 	}
 
 	return null;
+}
+
+/* Wrap a cloned form element (or a small group holding it) with the valid / cancel buttons */
+const buildDynamicEditField = function(content, clone, formElement, use_cf_id, CF_ID){
+	if(clone.matches('select') && !clone.hasAttribute('multiple')) {
+		clone.addEventListener('change', function(e){
+			sendData([{"name" : clone.getAttribute('name'), "value" : clone.value}]);
+		});
+	}
+	if(use_cf_id) {
+		clone.setAttribute('id', "issue_custom_field_values_" + CF_ID + "_dynamic");
+	} else {
+		clone.setAttribute('id', formElement.getAttribute('id') + "_dynamic");
+	}
+	const wrapper = document.createElement('div');
+	wrapper.classList.add('dynamicEditField');
+	wrapper.insertBefore(content, null);
+	if(!clone.matches('select') || clone.hasAttribute('multiple')) {
+		let btn_valid = document.createElement('button');
+		btn_valid.classList.add('action', 'valid');
+		btn_valid.innerHTML = SVG_VALID;
+		wrapper.insertBefore(btn_valid, null);
+	}
+	const btn_refuse = document.createElement('button');
+	btn_refuse.classList.add('action', 'refuse');
+	btn_refuse.innerHTML = SVG_CANCEL;
+	wrapper.insertBefore(btn_refuse, null);
+	return wrapper;
+}
+
+/* Collect the values of an edit block the way a browser submits a form:
+ * - every selected option of a multi-select is sent, preceded by a blank value
+ *   (as Redmine's own form does) so that clearing all options works;
+ * - names ending in "[]" (multiple values, check box groups) keep every value;
+ * - other names keep the last value, so a checked checkbox overrides its hidden "0". */
+const collectFieldValues = function(container){
+	let collected = [];
+	container.querySelectorAll('*[name]').forEach(elt => {
+		const name = elt.getAttribute('name');
+		if(elt.disabled) return;
+		if(elt.matches('select[multiple]')) {
+			collected.push({"name" : name, "value" : ""});
+			Array.from(elt.options).filter(option => option.selected).forEach(option => {
+				collected.push({"name" : name, "value" : option.value});
+			});
+			return;
+		}
+		if(elt.matches('input[type="radio"]') || elt.matches('input[type="checkbox"]')) {
+			if(elt.checked) collected.push({"name" : name, "value" : elt.value});
+			return;
+		}
+		collected.push({"name" : name, "value" : elt.value});
+	});
+
+	let formData = [];
+	collected.forEach(data => {
+		if(!data.name.endsWith('[]')) {
+			formData = formData.filter(existing => existing.name !== data.name);
+		}
+		formData.push(data);
+	});
+	return formData;
 }
 
 /* Loop over all form attribute and clone them into details part */
@@ -230,18 +286,7 @@ document.querySelector('body').addEventListener(_CONF_LISTENER_TYPE_ICON, functi
 document.querySelector('body').addEventListener('click', function(e){
 	if(e.target.matches('.dynamicEditField .action.valid') || e.target.closest('.dynamicEditField .action.valid')){
 		e.preventDefault();
-		let inputs = e.target.closest('.dynamicEditField').querySelectorAll('*[name]');
-		let formData = [];
-		let existingIndex = [];
-		inputs.forEach(elt => {
-			let not_multiple = !elt.matches('input[type="radio"]') && !elt.matches('input[type="checkbox"]');
-			if(elt.matches('input[type="radio"]:checked') || elt.matches('input[type="checkbox"]:checked') || not_multiple){
-				if(!existingIndex.includes(elt.getAttribute('name'))){
-					existingIndex.push(elt.getAttribute('name'));
-					formData.push({"name" : elt.getAttribute('name'), "value" : elt.value})
-				}
-			}
-		});
+		const formData = collectFieldValues(e.target.closest('.dynamicEditField'));
 		sendData(formData);
 		e.target.closest('.dynamicEditField').classList.remove('open');
 	}
