@@ -211,6 +211,21 @@ const openEditor = function(editor){
 	if(editor.classList.contains('longText')) editor.scrollIntoView({block: 'nearest'});
 }
 
+/* Close an edit form without saving: go back to the Edit tab and the stored values.
+ * The fields are cloned from the server rendered form, so their defaults are the stored values */
+const cancelEditor = function(editor){
+	const tab_edit = editor.querySelector('.tab-edit');
+	if(tab_edit) tab_edit.click();
+	editor.querySelectorAll('input, textarea').forEach(function(elt){
+		if(elt.type === 'checkbox' || elt.type === 'radio') elt.checked = elt.defaultChecked;
+		else elt.value = elt.defaultValue;
+	});
+	editor.querySelectorAll('option').forEach(function(elt){ elt.selected = elt.defaultSelected; });
+	/* Typing must not go on into a closed editor */
+	if(editor.contains(document.activeElement)) document.activeElement.blur();
+	editor.classList.remove('open');
+}
+
 /* Perform action on .value (display edit form) */
 document.querySelector('body').addEventListener(_CONF_LISTENER_TYPE_VALUE,
  	function(e){
@@ -268,7 +283,7 @@ document.querySelector('body').addEventListener('click', function(e){
 document.querySelector('body').addEventListener('click', function(e){
 	if(e.target.matches('.dynamicEditField .action.refuse') || e.target.closest('.dynamicEditField .action.refuse')){
 		e.preventDefault();
-		e.target.closest('.dynamicEditField').classList.remove('open');
+		cancelEditor(e.target.closest('.dynamicEditField'));
 	}
 });
 
@@ -290,7 +305,7 @@ document.onkeydown = function(evt) {
         isEscape = (evt.keyCode === 27);
     }
     if (isEscape) {
-        document.querySelectorAll('.dynamicEditField').forEach(function(elt){ elt.classList.remove('open'); });
+        document.querySelectorAll('.dynamicEditField.open').forEach(cancelEditor);
     }
 };
 
