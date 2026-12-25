@@ -73,6 +73,11 @@ body.controller-issues.action-show .dynamicEditField {
 body.controller-issues.action-show .subject .dynamicEditField {
 	bottom: initial;
 	top:100%;
+	max-width: 100%;
+}
+
+body.controller-issues.action-show .subject .dynamicEditField input[type="text"] {
+	max-width: calc(100% - 6em);
 }
 
 body.controller-issues.action-show .dynamicEditField.open {
@@ -81,6 +86,39 @@ body.controller-issues.action-show .dynamicEditField.open {
 	pointer-events: auto;
 	resize: horizontal;
 	overflow: auto;
+}
+
+/* Closed editors are invisible: they must not widen or lengthen the page */
+body.controller-issues.action-show .dynamicEditField:not(.open) {
+	width: 0;
+	height: 0;
+	padding: 0;
+	overflow: hidden;
+}
+
+/* In the right column, open towards the left to stay inside the page */
+body.controller-issues.action-show .splitcontent > div + div .dynamicEditField {
+	right: 0;
+}
+
+/* Long text editors open in place of the text. A floating box above the pencil is clipped by #content */
+body.controller-issues.action-show div.issue.details .attribute .value.hasLongText {
+	display: block;
+}
+
+body.controller-issues.action-show .dynamicEditField.longText {
+	display: block;
+	position: static;
+	white-space: normal;
+}
+
+body.controller-issues.action-show .dynamicEditField.longText.open {
+	margin: 5px 0;
+	resize: none;
+}
+
+body.controller-issues.action-show .dynamicEditField.longText.open ~ .wiki {
+	display: none;
 }
 
 body.controller-issues.action-show #TitleInput.dynamicEditField {
@@ -113,6 +151,7 @@ body.controller-issues.action-show .dynamicEditField select {
 	border: 1px solid #ccc;
 	border-radius: 3px;
 	width: auto;
+	max-width: 40ch;
 }
 
 body.controller-issues.action-show .dynamicEditField select[multiple="multiple"] {
@@ -134,7 +173,7 @@ body.controller-issues.action-show .dynamicEditField input[type="text"] {
 	width: auto !important;
 }
 
-body.controller-issues.action-show .dynamicEditField textarea {
+body.controller-issues.action-show .dynamicEditField textarea:not(.hidden) {
 	width: 100%;
 	display: block;
 	margin-bottom: 10px;
@@ -179,5 +218,14 @@ body.controller-issues.action-show .dynamicEditField .check_box_group {
 	body.controller-issues.action-show .dynamicEditField.open {
 		height: auto;
 		padding: 10px;
+	}
+
+	body.controller-issues.action-show .dynamicEditField select {
+		max-width: 100%;
+	}
+
+	/* Redmine headers are fixed on narrow screens: do not scroll an editor under it */
+	body.controller-issues.action-show .dynamicEditField.longText {
+		scroll-margin-top: 110px;
 	}
 }

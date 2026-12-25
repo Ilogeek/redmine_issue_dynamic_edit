@@ -153,8 +153,16 @@ const cloneEditForm = function(){
 				let btn_edit = document.createElement('span');
 				btn_edit.classList.add('iconEdit');
 				btn_edit.innerHTML = SVG_EDIT;
-				elt.querySelector('.value').insertBefore(btn_edit, null);
-				elt.querySelector('.value').insertBefore(dynamicEditField, null);
+				const value = elt.querySelector('.value');
+				value.insertBefore(btn_edit, null);
+				if(dynamicEditField.querySelector('textarea')){
+					/* Long text : the editor goes before the text */
+					dynamicEditField.classList.add('longText');
+					value.classList.add('hasLongText');
+					value.insertBefore(dynamicEditField, value.firstChild);
+				} else {
+					value.insertBefore(dynamicEditField, null);
+				}
 			}
 		}
   	});
@@ -167,7 +175,8 @@ const cloneEditForm = function(){
   		document.querySelector('div.issue.details .description > p strong').insertAdjacentElement("afterend", btn_edit);
   		const formDescription = getEditFormHTML("description");
   		formDescription.querySelector("#issue_description_dynamic").removeAttribute('data-tribute');
-  		document.querySelector('div.issue.details .description').insertBefore(formDescription, null);
+  		formDescription.classList.add('longText');
+  		document.querySelector('div.issue.details .description > p').insertAdjacentElement("afterend", formDescription);
 
   		if (
 				typeof(CKEDITOR) === "object" &&
@@ -196,6 +205,12 @@ const cloneEditForm = function(){
   	}
 }
 
+/* Display an edit form. A long text editor may be out of sight, so scroll to it */
+const openEditor = function(editor){
+	editor.classList.add('open');
+	if(editor.classList.contains('longText')) editor.scrollIntoView({block: 'nearest'});
+}
+
 /* Perform action on .value (display edit form) */
 document.querySelector('body').addEventListener(_CONF_LISTENER_TYPE_VALUE,
  	function(e){
@@ -208,7 +223,9 @@ document.querySelector('body').addEventListener(_CONF_LISTENER_TYPE_VALUE,
 			document.querySelectorAll('.dynamicEditField').forEach(function(elt){ elt.classList.remove('open'); });
 			if(!e.target.closest('a') && !e.target.closest('button')){
 				let selector = container.querySelector('.dynamicEditField');
-				if(selector) selector.classList.add('open')
+				/* Do not replace a long text while the user is selecting it (a double click always selects a word) */
+				const is_selecting = e.type === 'click' && String(window.getSelection());
+				if(selector && !(is_selecting && selector.classList.contains('longText'))) openEditor(selector);
 			}
 		}
 });
@@ -222,7 +239,7 @@ document.querySelector('body').addEventListener(_CONF_LISTENER_TYPE_ICON, functi
 		let selector = e.target.closest('.value');
 		if(is_description) selector = e.target.closest('.description');
 		if(is_subject) selector = e.target.closest('.subject');
-		if(selector.querySelector('.dynamicEditField')) selector.querySelector('.dynamicEditField').classList.add('open');
+		if(selector.querySelector('.dynamicEditField')) openEditor(selector.querySelector('.dynamicEditField'));
 	}
 });
 
