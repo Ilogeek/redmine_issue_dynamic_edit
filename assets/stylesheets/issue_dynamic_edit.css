@@ -102,23 +102,30 @@ body.controller-issues.action-show .splitcontent > div + div .dynamicEditField {
 }
 
 /* Long text editors open in place of the text. A floating box above the pencil is clipped by #content */
-body.controller-issues.action-show div.issue.details .attribute .value.hasLongText {
-	display: block;
-}
-
 body.controller-issues.action-show .dynamicEditField.longText {
 	display: block;
 	position: static;
 	white-space: normal;
+	/* Redmine 7 has a sticky issue header: do not scroll an editor under it */
+	scroll-margin-top: 50px;
 }
 
 body.controller-issues.action-show .dynamicEditField.longText.open {
 	margin: 5px 0;
 	resize: none;
+	/* Take the whole row of a custom field value */
+	flex: 1;
+	min-width: 0;
 }
 
-body.controller-issues.action-show .dynamicEditField.longText.open ~ .wiki {
+body.controller-issues.action-show .dynamicEditField.longText.open ~ .wiki,
+body.controller-issues.action-show .value .dynamicEditField.longText.open ~ * {
 	display: none;
+}
+
+/* A long unbroken line in the text must not widen the page */
+body.controller-issues.action-show div.issue.details .attribute .value.hasLongText > .wiki {
+	min-width: 0;
 }
 
 body.controller-issues.action-show #TitleInput.dynamicEditField {
